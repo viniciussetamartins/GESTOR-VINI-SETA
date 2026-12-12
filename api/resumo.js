@@ -168,18 +168,26 @@ module.exports = async function handler(req, res) {
     const user = await auth.json();
     if (!user.id) return res.status(401).json({ error: 'invalid_session' });
 
+    const encodedClaims = authorization.split(' ')[1].split('.')[1];
+    const { client_id: clientId } = JSON.parse(Buffer.from(encodedClaims, 'base64url'));
+    if (clientId && clientId !== '931a2f0c-ca70-468a-a018-49cc583f5874') {
+      return res.status(403).json({ error: 'unrecognized_oauth_client' });
+    }
+
     const query = new URLSearchParams({ select: 'data', user_id: `eq.${user.id}`, limit: '1' });
-    const result = await fetch(`${SUPABASE_URL}/rest/v1/app_state?${query}`, {
+    const path = clientId ? 'rpc/gestor_chatgpt_state' : `app_state?${query}`;
+    const result = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       headers,
       signal: AbortSignal.timeout(5000),
     });
     if (!result.ok) throw new Error('Gestor data unavailable');
 
-    const [row] = await result.json();
-    if (!row?.data) return res.status(404).json({ error: 'gestor_state_not_found' });
+    const payload = await result.json();
+    const state = clientId ? payload : payload[0]?.data;
+    if (!state) return res.status(404).json({ error: 'gestor_state_not_found' });
 
     const parts = Object.fromEntries(formatDate.formatToParts().map(({ type, value }) => [type, value]));
-    return res.status(200).json(summarize(row.data, `${parts.year}-${parts.month}-${parts.day}`));
+    return res.status(200).json(summarize(state, `${parts.year}-${parts.month}-${parts.day}`));
   } catch {
     return res.status(502).json({ error: 'gestor_unavailable' });
   }
