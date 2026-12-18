@@ -618,7 +618,7 @@ body{
 .headerActions{justify-content:flex-end}
 .nav{
   display:grid;
-  grid-template-columns:repeat(7,minmax(0,1fr));
+  grid-template-columns:repeat(8,minmax(0,1fr));
   background:#19191ff5;
   box-shadow:0 -8px 32px #0005;
 }
@@ -720,9 +720,19 @@ input,select,textarea{background:#141418;border-color:var(--line);font-size:16px
 #chatLog p{margin:0;padding:13px 16px;border-radius:16px;background:var(--panel2);white-space:pre-wrap;overflow-wrap:anywhere}
 #chatLog .question{justify-self:end;background:#681c31}
 @media(max-width:480px){
-  .nav{grid-template-columns:1fr 1fr 1fr 1.35fr 1fr 1fr .8fr;gap:0;padding-inline:2px}
+  .nav{grid-template-columns:repeat(8,minmax(0,1fr));gap:0;padding-inline:2px}
   .nav button{font-size:clamp(8px,2.35vw,11px);padding-inline:0}
 }
+.nav button[data-view="profissional"]{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){
+  .nav{overflow-x:auto;grid-template-columns:repeat(8,minmax(38px,1fr));justify-content:start}
+  .nav button{font-size:clamp(8px,2.35vw,11px)}
+  .nav button[data-view="profissional"]{font-size:0}
+  .nav button[data-view="profissional"]::after{content:"Prof.";font-size:10px}
+}
+#plansList .item{align-items:center}
+#plansList strong{font-size:17px}
+#plansList .plan-price{font-weight:800;color:#ffadbe;margin-top:6px}
 </style>
 </head>
 
@@ -788,6 +798,7 @@ input,select,textarea{background:#141418;border-color:var(--line);font-size:16px
       <button data-view="inicio" class="active" aria-current="page"><span aria-hidden="true">⌂</span>Início</button>
       <button data-view="agenda"><span aria-hidden="true">▦</span>Agenda</button>
       <button data-view="alunos"><span aria-hidden="true">♙</span>Alunos</button>
+      <button data-view="planos"><span aria-hidden="true">◇</span>Planos</button>
       <button data-view="profissional"><span aria-hidden="true">R$</span>Profissional</button>
       <button data-view="pessoal"><span aria-hidden="true">▤</span>Pessoal</button>
       <button data-view="relatorios"><span aria-hidden="true">◷</span>Resumo</button>
@@ -899,6 +910,14 @@ input,select,textarea{background:#141418;border-color:var(--line);font-size:16px
         </div>
 
         <div id="studentsList" class="list"></div>
+      </section>
+
+      <section id="view-planos" class="view">
+        <div class="section-head">
+          <h2>Planos</h2>
+          <button class="btn" onclick="openModal('plan')">＋ Plano</button>
+        </div>
+        <div class="list" id="plansList"></div>
       </section>
 
       <section id="view-profissional" class="view">
@@ -1128,7 +1147,7 @@ input,select,textarea{background:#141418;border-color:var(--line);font-size:16px
           <input aria-label="Pergunta" placeholder="Pergunta sobre o Gestor" required maxlength="500" autocomplete="off">
           <button class="btn" type="submit">Enviar</button>
         </form>
-        <p class="sub">Consultas de leitura. Com a IA ativa, perguntas livres são enviadas à OpenAI.</p>
+        <p class="sub">Digite “Pausar Nome” ou “Reativar Nome” e confirme. Use só o nome, sem informações de saúde. Perguntas livres podem ser enviadas à OpenAI.</p>
       </section>
 
     </main>
@@ -1200,6 +1219,7 @@ window.addEventListener('unhandledrejection', function(event) {
    CONFIGURAÇÃO SUPABASE
 ============================================================ */
 
+// Configuração pública do cliente. A chave anon exige políticas RLS no banco.
 const SUPABASE_URL = 'https://joeswmohdcazikssvhkr.supabase.co';
 
 const SUPABASE_ANON_KEY =
@@ -1254,6 +1274,7 @@ const esc = s =>
 
 function blank() {
   return {
+    plans: [],
     students: [],
     appointments: [],
     dues: [],
@@ -1477,6 +1498,7 @@ function showView(name) {
     else b.removeAttribute('aria-current');
   });
 
+  if (name === 'planos') renderPlans();
   if (name === 'agenda') renderAgenda();
   if (name === 'alunos') renderStudents();
   if (name === 'profissional') renderPro();
@@ -1556,6 +1578,112 @@ function toggleConsultancyFields() {
   }
 }
 
+const planTerms = { Mensal:1, Bimestral:2, Trimestral:3, Semestral:6, Anual:12 };
+
+function isPaused(id) {
+  return data.students.some(student => student.id === id && student.status === 'Pausado');
+}
+function visibleDue(due) {
+  return due.status === 'Pago' || !isPaused(due.studentId);
+}
+function visibleAppointment(a, date) {
+  return date < iso(new Date()) || ['Concluído','Cancelado'].includes(a.status) || !isPaused(a.studentId);
+}
+function planName(plan) {
+  return plan.term + ' · ' + plan.frequency + 'x por semana' + (plan.name ? ' · ' + plan.name : '');
+}
+
+function renderPlans() {
+  const list = document.getElementById('plansList');
+  const plans = data.plans || [];
+  list.innerHTML = plans.map(plan => `
+    <div class="item">
+      <div>
+        <strong>${esc(planName(plan))}</strong>
+        <div class="plan-price">${money(plan.price)} por mês</div>
+        <div class="sub">${planTerms[plan.term]} × ${money(plan.price)} · Total ${money(plan.price * planTerms[plan.term])}</div>
+      </div>
+      <button class="btn secondary small">Editar</button>
+    </div>
+  `).join('') || '<div class="empty">Cadastre o primeiro plano para usá-lo na ficha dos alunos.</div>';
+  list.querySelectorAll('button').forEach((button, index) => {
+    button.onclick = () => openModal('plan', '', plans[index].id);
+  });
+}
+
+function editPlan(body, id) {
+  const plans = data.plans || [];
+  const plan = plans.find(item => item.id === id) || {};
+  document.getElementById('modalTitle').textContent = id ? 'Editar plano' : 'Novo plano';
+  body.innerHTML = `
+    <form id="planForm">
+      <div class="formgrid">
+        <label class="field">Duração<select name="term">${opts(Object.keys(planTerms), plan.term)}</select></label>
+        <label class="field">Vezes por semana<select name="frequency">${opts([1,2,3,4,5,6,7], plan.frequency || 3)}</select></label>
+        <label class="field full">Nome opcional<input name="name" maxlength="60" placeholder="Ex.: Dupla" value="${esc(plan.name || '')}"></label>
+        <label class="field full">Valor por mês (R$)<input name="price" required type="number" min="0.01" step="0.01" inputmode="decimal" value="${plan.price ?? ''}"></label>
+        <output class="field full" id="planTotal"></output>
+      </div>
+      <p class="sub">A cobrança é mensal. Para aplicar um reajuste a um aluno atual, selecione a nova condição na ficha dele.</p>
+      <div class="form-actions">
+        <button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button>
+        <button class="btn">Salvar plano</button>
+      </div>
+    </form>`;
+  const form = document.getElementById('planForm');
+  form.oninput = () => {
+    const months = planTerms[form.elements.term.value];
+    form.querySelector('output').textContent = 'Total do plano: ' + money(months * Number(form.elements.price.value));
+  };
+  form.oninput();
+  form.onsubmit = event => {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(form));
+    fields.price = Number(fields.price);
+    fields.frequency = Number(fields.frequency);
+    fields.name = fields.name.trim();
+    if (plans.some(p => p.id !== id && planName(p).toLowerCase() === planName(fields).toLowerCase())) {
+      alert('Esse plano já existe. Use um nome diferente para outra condição.');
+      return;
+    }
+    if (id) Object.assign(plan, fields);
+    else plans.push({ id:uid(), ...fields });
+    data.plans = plans;
+    save();
+    closeModal();
+  };
+}
+
+function setupStudentPlan(student) {
+  const form = document.getElementById('recordForm');
+  const select = form.elements.planChoice;
+  const plans = data.plans || [];
+  const manual = { price:form.elements.price.value, frequency:form.elements.frequency.value };
+  const current = plans.find(p => p.id === student.planId);
+  if (student.planId && (!current || current.price !== student.price || planName(current) !== student.planLabel)) {
+    select.add(new Option('Manter contrato · ' + student.planLabel + ' · ' + money(student.price), 'keep'));
+  }
+  plans.forEach((plan, index) => select.add(new Option(planName(plan) + ' · ' + money(plan.price) + '/mês', String(index))));
+  if (student.planId) select.value = select.querySelector('[value="keep"]') ? 'keep' : String(plans.indexOf(current));
+  function applyPlan() {
+    const eligible = ['Presencial','Híbrido'].includes(form.elements.modality.value);
+    select.parentElement.style.display = eligible ? '' : 'none';
+    const selected = eligible && select.value !== '';
+    const plan = selected && select.value !== 'keep' ? plans[Number(select.value)] : null;
+    for (const key of ['price','frequency']) {
+      form.elements[key].value = plan ? plan[key] : manual[key];
+      form.elements[key].disabled = selected;
+    }
+  }
+  select.onchange = applyPlan;
+  form.elements.modality.addEventListener('change', applyPlan);
+  for (const key of ['price','frequency']) {
+    form.elements[key].oninput = () => { manual[key] = form.elements[key].value; };
+  }
+  toggleConsultancyFields();
+  applyPlan();
+}
+
 function openModal(type, scope = '', id = '') {
   const modal = document.getElementById('modal');
   const body = document.getElementById('modalBody');
@@ -1564,6 +1692,7 @@ function openModal(type, scope = '', id = '') {
   modal.dataset.type = type;
   modal.dataset.id = id;
   modal.dataset.scope = scope;
+  if (type === 'plan') return editPlan(body, id);
 
   if (type === 'student') {
     let s = data.students.find(x => x.id === id) || {};
@@ -1597,6 +1726,11 @@ function openModal(type, scope = '', id = '') {
             </select>
           </div>
 
+          <label class="field full">Plano
+            <select name="planChoice">
+              <option value="">Valor e frequência personalizados</option>
+            </select>
+          </label>
           <div
             class="field"
             id="frequencyField"
@@ -1710,11 +1844,23 @@ function openModal(type, scope = '', id = '') {
       </form>
     `;
 
+    setupStudentPlan(s);
     document.getElementById('recordForm').onsubmit = e => {
       e.preventDefault();
 
       let f = Object.fromEntries(new FormData(e.target));
 
+      const eligible = ['Presencial','Híbrido'].includes(f.modality);
+      const plan = eligible && f.planChoice !== '' && f.planChoice !== 'keep'
+        ? data.plans[Number(f.planChoice)] : null;
+      const keep = eligible && f.planChoice === 'keep';
+      f.planId = plan?.id || (keep ? s.planId : '');
+      f.planLabel = plan ? planName(plan) : (keep ? s.planLabel : '');
+      if (plan || keep) {
+        f.price = (plan || s).price;
+        f.frequency = (plan || s).frequency;
+      }
+      delete f.planChoice;
       f.price = Number(f.price || 0);
       f.frequency = Number(f.frequency || 0);
       f.routine = collectRoutine();
@@ -2129,6 +2275,7 @@ function openModal(type, scope = '', id = '') {
 
 function renderAll() {
   renderDashboard();
+  renderPlans();
   renderAgenda();
   renderStudents();
   renderPro();
@@ -2401,7 +2548,7 @@ function renderPro() {
   document.getElementById('proExpense').textContent = money(out);
   document.getElementById('proNet').textContent = money(inc - out);
 
-  const dues = data.dues
+  const dues = data.dues.filter(visibleDue)
     .filter(d => d.month === m)
     .sort((a,b) => a.dueDate.localeCompare(b.dueDate));
 
@@ -2531,7 +2678,7 @@ function renderReports() {
     .filter(t => t.kind === 'Saída')
     .reduce((s,t) => s + Number(t.amount || 0), 0);
 
-  const open = data.dues
+  const open = data.dues.filter(visibleDue)
     .filter(d => d.month === m && d.status !== 'Pago')
     .reduce((s,d) => s + Number(d.amount || 0), 0);
 
@@ -3173,7 +3320,7 @@ function recurringAppointmentsForDate(dateString) {
 */
 function appointmentsForDate(dateString) {
   const manual = data.appointments.filter(
-    appointment => appointment.date === dateString
+    appointment => appointment.date === dateString && visibleAppointment(appointment, dateString)
   );
 
   const recurring = recurringAppointmentsForDate(dateString).filter(routine =>
@@ -3321,7 +3468,7 @@ function renderStudents() {
                 ${
                   isOnline
                     ? esc(student.modality)
-                    : `${esc(student.modality)} · ${student.frequency || 0}x por semana`
+                    : `${esc(student.modality)} · ${student.planLabel ? esc(student.planLabel) : (student.frequency || 0) + 'x por semana'}`
                 }
               </div>
 
@@ -3663,7 +3810,7 @@ function renderPro() {
   document.getElementById('proExpense').textContent = money(expense);
   document.getElementById('proNet').textContent = money(income - expense);
 
-  const dues = data.dues
+  const dues = data.dues.filter(visibleDue)
     .filter(due => due.month === month)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
@@ -3774,7 +3921,7 @@ function renderReports() {
       0
     );
 
-  const open = data.dues
+  const open = data.dues.filter(visibleDue)
     .filter(due => due.month === month && due.status !== 'Pago')
     .reduce((sum, due) => sum + Number(due.amount || 0), 0);
 
@@ -3796,512 +3943,6 @@ function renderReports() {
 </script>
 
 <script>
-/* ============================================================
-   IMPORTAÇÃO ÚNICA — ALUNOS, AGENDA E COBRANÇAS
-   Lista organizada em 09/11/2026.
-============================================================ */
-
-function importacaoListaAlunosNovembro2026() {
-  if (!currentUser) {
-    alert('Entre no Gestor antes de importar a lista.');
-    return;
-  }
-
-  const confirmar = confirm(
-    'Importar os 14 alunos, horários recorrentes e cobranças combinadas?\n\n' +
-    'Esta ação não altera Rafael Porto, Guilherme ou Eric.'
-  );
-
-  if (!confirmar) return;
-
-  const IMPORT_TAG = 'importacao-alunos-2026-11';
-  const DATA_IMPORTACAO = '2026-11-09';
-
-  const normalizeName = value =>
-    String(value || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, ' ');
-
-  const findStudentByName = name =>
-    data.students.find(student =>
-      normalizeName(student.name) === normalizeName(name)
-    );
-
-  function addStudent(studentData) {
-    const existing = findStudentByName(studentData.name);
-
-    if (existing) {
-      return existing;
-    }
-
-    const student = {
-      id: uid(),
-      phone: '',
-      email: '',
-      modality: 'Presencial',
-      frequency: 3,
-      price: 0,
-      dueDay: 10,
-      startDate: DATA_IMPORTACAO,
-      status: 'Ativo',
-      routine: [],
-      notes: '',
-      createdAt: new Date().toISOString(),
-      importTag: IMPORT_TAG,
-      ...studentData
-    };
-
-    data.students.push(student);
-
-    return student;
-  }
-
-  function hasDue(studentId, month, amount, label = '') {
-    return data.dues.some(due =>
-      due.studentId === studentId &&
-      due.month === month &&
-      Number(due.amount || 0) === Number(amount || 0) &&
-      String(due.label || '') === String(label || '')
-    );
-  }
-
-  function addDue({
-    studentId,
-    month,
-    amount,
-    dueDate,
-    status = 'Pendente',
-    label = '',
-    receivedAt = ''
-  }) {
-    if (hasDue(studentId, month, amount, label)) {
-      return data.dues.find(due =>
-        due.studentId === studentId &&
-        due.month === month &&
-        Number(due.amount || 0) === Number(amount || 0) &&
-        String(due.label || '') === String(label || '')
-      );
-    }
-
-    const due = {
-      id: uid(),
-      studentId,
-      month,
-      amount: Number(amount || 0),
-      dueDate,
-      status,
-      label,
-      receivedAt,
-      importTag: IMPORT_TAG
-    };
-
-    data.dues.push(due);
-
-    return due;
-  }
-
-  function addPaymentTransaction({
-    studentId,
-    amount,
-    date = DATA_IMPORTACAO,
-    description,
-    notes = '',
-    linkedDue = ''
-  }) {
-    const alreadyExists = data.transactions.some(transaction =>
-      transaction.importTag === IMPORT_TAG &&
-      transaction.importStudentId === studentId &&
-      Number(transaction.amount || 0) === Number(amount || 0) &&
-      transaction.description === description
-    );
-
-    if (alreadyExists) return;
-
-    data.transactions.push({
-      id: uid(),
-      scope: 'profissional',
-      kind: 'Entrada',
-      description,
-      category: 'Mensalidade',
-      amount: Number(amount || 0),
-      date,
-      status: 'Pago',
-      notes,
-      linkedDue,
-      importTag: IMPORT_TAG,
-      importStudentId: studentId,
-      createdAt: new Date().toISOString()
-    });
-  }
-
-  const alunos = {
-    marcelo: addStudent({
-      name: 'Marcelo',
-      frequency: 3,
-      price: 360,
-      dueDay: 10,
-      routine: [
-        { day: 1, time: '06:00' },
-        { day: 3, time: '06:00' },
-        { day: 5, time: '06:00' }
-      ],
-      skipAutoDues: true,
-      notes:
-        'Plano trimestral pago à vista em outubro de 2026. ' +
-        'Período pago: outubro, novembro e dezembro de 2026. ' +
-        'Renovar o plano em janeiro de 2027. Valor de referência mensal: R$ 360,00.'
-    }),
-
-    eliza: addStudent({
-      name: 'Eliza',
-      frequency: 3,
-      price: 360,
-      dueDay: 28,
-      routine: [
-        { day: 1, time: '07:00' },
-        { day: 2, time: '07:00' },
-        { day: 3, time: '07:00' }
-      ],
-      skipAutoDues: true,
-      notes:
-        'Cobrança variável. No fim do mês, calcular aulas realizadas e aplicar desconto quando necessário. ' +
-        'Valor de referência: R$ 360,00. Não gerar mensalidade automática.'
-    }),
-
-    lurdes: addStudent({
-      name: 'Lurdes',
-      frequency: 2,
-      price: 240,
-      dueDay: 10,
-      routine: [
-        { day: 2, time: '08:00' },
-        { day: 4, time: '08:00' }
-      ],
-      skipAutoDues: true,
-      notes:
-        'Plano trimestral de R$ 720,00, dividido em 3 parcelas de R$ 240,00. ' +
-        'Parcelas: novembro/2026, dezembro/2026 e janeiro/2027. ' +
-        'Não gerar mensalidade automática fora dessas parcelas.'
-    }),
-
-    naura: addStudent({
-      name: 'Naura',
-      frequency: 3,
-      price: 420,
-      dueDay: 10,
-      routine: [
-        { day: 1, time: '09:00' },
-        { day: 3, time: '09:00' },
-        { day: 5, time: '09:00' }
-      ]
-    }),
-
-    leo: addStudent({
-      name: 'Léo',
-      frequency: 2,
-      price: 360,
-      dueDay: 10,
-      routine: [
-        { day: 2, time: '10:00' },
-        { day: 4, time: '10:00' }
-      ]
-    }),
-
-    anaLucia: addStudent({
-      name: 'Ana Lucia',
-      frequency: 2,
-      price: 280,
-      dueDay: 10,
-      routine: [
-        { day: 2, time: '11:00' },
-        { day: 4, time: '11:00' }
-      ]
-    }),
-
-    joana: addStudent({
-      name: 'Joana',
-      frequency: 3,
-      price: 360,
-      dueDay: 20,
-      routine: [
-        { day: 1, time: '16:00' },
-        { day: 3, time: '16:00' },
-        { day: 5, time: '16:00' }
-      ]
-    }),
-
-    sergio: addStudent({
-      name: 'sérgio',
-      frequency: 3,
-      price: 360,
-      dueDay: 10,
-      routine: [
-        { day: 2, time: '09:00' },
-        { day: 3, time: '08:00' },
-        { day: 5, time: '08:00' }
-      ],
-      notes: 'Treina junto com Dona lúcia.'
-    }),
-
-    donaLucia: addStudent({
-      name: 'Dona lúcia',
-      frequency: 3,
-      price: 360,
-      dueDay: 10,
-      routine: [
-        { day: 2, time: '09:00' },
-        { day: 3, time: '08:00' },
-        { day: 5, time: '08:00' }
-      ],
-      notes: 'Treina junto com sérgio.'
-    }),
-
-    rejane: addStudent({
-      name: 'Rejane',
-      frequency: 3,
-      price: 560,
-      dueDay: 10,
-      routine: [
-        { day: 1, time: '13:30' },
-        { day: 2, time: '13:30' },
-        { day: 5, time: '13:30' }
-      ],
-      notes:
-        'Mensalidade de R$ 560,00. Neste mês, R$ 400,00 foram pagos pelo marido e faltam R$ 160,00.'
-    }),
-
-    kaun: addStudent({
-      name: 'kaun',
-      frequency: 3,
-      price: 360,
-      dueDay: 10,
-      routine: [
-        { day: 1, time: '14:30' },
-        { day: 3, time: '14:30' },
-        { day: 5, time: '14:30' }
-      ]
-    }),
-
-    neura: addStudent({
-      name: 'Neura',
-      frequency: 1,
-      price: 160,
-      dueDay: 10,
-      routine: [
-        { day: 3, time: '12:00' }
-      ]
-    }),
-
-    andria: addStudent({
-      name: 'Andria',
-      frequency: 0,
-      price: 360,
-      dueDay: 10,
-      routine: [],
-      notes:
-        'Horários variáveis. A aluna informa semanalmente os horários livres por causa de viagens.'
-    }),
-
-    wilnei: addStudent({
-      name: 'Wilnei',
-      frequency: 2,
-      price: 400,
-      dueDay: 10,
-      routine: [
-        { day: 1, time: '12:00' },
-        { day: 5, time: '12:00' }
-      ]
-    })
-  };
-
-  /*
-    COBRANÇAS DE NOVEMBRO DE 2026
-  */
-
-  const nov = '2026-11';
-  const dez = '2026-12';
-  const jan = '2027-01';
-
-  const nauraDue = addDue({
-    studentId: alunos.naura.id,
-    month: nov,
-    amount: 420,
-    dueDate: '2026-11-10',
-    status: 'Pago',
-    receivedAt: DATA_IMPORTACAO
-  });
-
-  const leoDue = addDue({
-    studentId: alunos.leo.id,
-    month: nov,
-    amount: 360,
-    dueDate: '2026-11-10',
-    status: 'Pago',
-    receivedAt: DATA_IMPORTACAO
-  });
-
-  addDue({
-    studentId: alunos.anaLucia.id,
-    month: nov,
-    amount: 280,
-    dueDate: '2026-11-10'
-  });
-
-  addDue({
-    studentId: alunos.joana.id,
-    month: nov,
-    amount: 360,
-    dueDate: '2026-11-20'
-  });
-
-  addDue({
-    studentId: alunos.sergio.id,
-    month: nov,
-    amount: 360,
-    dueDate: '2026-11-10'
-  });
-
-  addDue({
-    studentId: alunos.donaLucia.id,
-    month: nov,
-    amount: 360,
-    dueDate: '2026-11-10'
-  });
-
-  const kaunDue = addDue({
-    studentId: alunos.kaun.id,
-    month: nov,
-    amount: 360,
-    dueDate: '2026-11-10',
-    status: 'Pago',
-    receivedAt: DATA_IMPORTACAO
-  });
-
-  addDue({
-    studentId: alunos.neura.id,
-    month: nov,
-    amount: 160,
-    dueDate: '2026-11-10'
-  });
-
-  const andriaDue = addDue({
-    studentId: alunos.andria.id,
-    month: nov,
-    amount: 360,
-    dueDate: '2026-11-10',
-    status: 'Pago',
-    receivedAt: DATA_IMPORTACAO
-  });
-
-  addDue({
-    studentId: alunos.wilnei.id,
-    month: nov,
-    amount: 400,
-    dueDate: '2026-11-10'
-  });
-
-  /*
-    LURDES — PLANO DE R$ 720,00 EM 3 PARCELAS
-  */
-  addDue({
-    studentId: alunos.lurdes.id,
-    month: nov,
-    amount: 240,
-    dueDate: '2026-11-10',
-    label: 'Plano trimestral — parcela 1/3'
-  });
-
-  addDue({
-    studentId: alunos.lurdes.id,
-    month: dez,
-    amount: 240,
-    dueDate: '2026-12-10',
-    label: 'Plano trimestral — parcela 2/3'
-  });
-
-  addDue({
-    studentId: alunos.lurdes.id,
-    month: jan,
-    amount: 240,
-    dueDate: '2027-01-10',
-    label: 'Plano trimestral — parcela 3/3'
-  });
-
-  /*
-    REJANE — R$ 400,00 JÁ RECEBIDOS E R$ 160,00 PENDENTES
-  */
-  addDue({
-    studentId: alunos.rejane.id,
-    month: nov,
-    amount: 160,
-    dueDate: '2026-11-10',
-    label: 'Complemento da mensalidade — faltam R$ 160,00'
-  });
-
-  /*
-    TRANSAÇÕES DAS MENSALIDADES JÁ PAGAS
-  */
-  addPaymentTransaction({
-    studentId: alunos.naura.id,
-    amount: 420,
-    description: 'Mensalidade — Naura',
-    linkedDue: nauraDue.id
-  });
-
-  addPaymentTransaction({
-    studentId: alunos.leo.id,
-    amount: 360,
-    description: 'Mensalidade — Léo',
-    linkedDue: leoDue.id
-  });
-
-  addPaymentTransaction({
-    studentId: alunos.kaun.id,
-    amount: 360,
-    description: 'Mensalidade — kaun',
-    linkedDue: kaunDue.id
-  });
-
-  addPaymentTransaction({
-    studentId: alunos.andria.id,
-    amount: 360,
-    description: 'Mensalidade — Andria',
-    linkedDue: andriaDue.id
-  });
-
-  addPaymentTransaction({
-    studentId: alunos.eliza.id,
-    amount: 240,
-    description: 'Pagamento parcial — Eliza',
-    notes:
-      'Valor recebido em novembro. Cobrança final será ajustada no fim do mês conforme as aulas realizadas e descontos.'
-  });
-
-  addPaymentTransaction({
-    studentId: alunos.rejane.id,
-    amount: 400,
-    description: 'Pagamento parcial — Rejane',
-    notes:
-      'Parte da mensalidade de R$ 560,00 paga pelo marido. Restam R$ 160,00 pendentes.'
-  });
-
-  save();
-
-  alert(
-    'Importação concluída com sucesso.\\n\\n' +
-    'Foram cadastrados os alunos, horários recorrentes e cobranças informadas.\\n\\n' +
-    'Confira em Alunos, Agenda e Financeiro profissional.'
-  );
-}
-
-/* ============================================================
-   PROTEÇÃO PARA COBRANÇAS ESPECIAIS
-   Marcelo, Eliza e Lurdes não recebem mensalidade automática.
-============================================================ */
-
 function generateDues() {
   const currentMonth = monthKey(proMonthDate);
   let created = 0;
@@ -4429,27 +4070,6 @@ function generateDues() {
 
   alert(message);
 }
-
-/* ============================================================
-   BOTÃO TEMPORÁRIO DE IMPORTAÇÃO
-============================================================ */
-
-(function addImportButton() {
-  const target = document.getElementById('syncMasterBtn');
-
-  if (!target || document.getElementById('importStudentsButton')) return;
-
-  const button = document.createElement('button');
-
-  button.id = 'importStudentsButton';
-  button.className = 'btn secondary';
-  button.type = 'button';
-  button.textContent = '⇩ Importar lista de alunos';
-
-  button.onclick = importacaoListaAlunosNovembro2026;
-
-  target.parentElement.insertBefore(button, target);
-})();
 </script>
 
 <script>
@@ -4544,7 +4164,7 @@ function renderPro() {
       0
     );
 
-  const dues = data.dues
+  const dues = data.dues.filter(visibleDue)
     .filter(due => due.month === month)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const receivables = dues.filter(due => due.status !== 'Pago');
@@ -4625,7 +4245,7 @@ function routineExceptionFor(studentId, originalDate, originalTime) {
 */
 function appointmentsForDate(dateString) {
   const manual = data.appointments.filter(
-    appointment => appointment.date === dateString
+    appointment => appointment.date === dateString && visibleAppointment(appointment, dateString)
   );
 
   const exceptions = ensureRoutineExceptions();
@@ -5034,7 +4654,7 @@ function setTodayAppointmentStatus(
 ============================================================ */
 
 function countPlannedAppointments(date, appointments, exceptions) {
-  const plannedManual = data.appointments.filter(appointment =>
+  const plannedManual = data.appointments.filter(a => visibleAppointment(a, date)).filter(appointment =>
     appointment.date === date ||
     appointment.previousSlots?.some(slot => slot.date === date)
   );
@@ -5306,7 +4926,7 @@ function setTodayAppointmentStatus(
         ' concluídos\n\n' + (lines.join('\n') || 'Nenhum atendimento restante.');
     }
     if (topic === 'pendentes') {
-      const dues = data.dues.filter(d => d.month === month);
+      const dues = data.dues.filter(visibleDue).filter(d => d.month === month);
       if (!dues.length) return 'Nenhuma cobrança lançada neste mês.';
       const open = dues.filter(d => d.status !== 'Pago').sort((a,b) => a.dueDate.localeCompare(b.dueDate));
       if (!open.length) return 'Todas as cobranças lançadas neste mês foram pagas.';
@@ -5321,6 +4941,34 @@ function setTodayAppointmentStatus(
       return 'Receitas profissionais recebidas neste mês: ' + money(total);
     }
     return 'Posso consultar a agenda de hoje e amanhã, os concluídos desta semana e as cobranças ou receitas deste mês.';
+  }
+
+  function changeStatus(question) {
+    const normalize = value => value.toLowerCase().normalize('NFD')
+      .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim();
+    const cmd = normalize(question.replace(/[,;!\n].*$/s,'').replace(/\.$/,''))
+      .match(/^(?:chat )?(?:por favor )?(pausa|pause|pausar|desabilita|desabilitar|reativa|reativar|reative) (.+)$/);
+    if (!cmd) return false;
+    const name = cmd[2].replace(/^(?:a |o )?(?:aluna |aluno )?(?:dona |seu )?/,'').replace(/ (por enquanto|por favor)$/,'');
+    const matches = data.students.filter(s => name && (' '+normalize(s.name)+' ').includes(' '+name+' '));
+    if (matches.length !== 1) {
+      message(matches.length ? 'Encontrei mais de uma pessoa. Use o nome completo ou edite a ficha em Alunos.' : 'Confira o nome na aba Alunos. Use “Pausar Nome” ou “Reativar Nome”.');
+      return true;
+    }
+    const student = matches[0];
+    const resume = cmd[1].startsWith('reativ');
+    if (student.status !== (resume ? 'Pausado' : 'Ativo')) {
+      message(student.name + ' já está com status ' + student.status + '. Nenhuma alteração.');
+      return true;
+    }
+    const prompt = resume ? 'Reativar ' + student.name + '? Horários e cobranças pendentes voltarão a aparecer.'
+      : 'Pausar ' + student.name + '? Horários e pendências ficarão ocultos até a reativação. Nenhuma dívida será apagada.';
+    if (confirm(prompt)) {
+      student.status = resume ? 'Ativo' : 'Pausado';
+      save();
+      message(student.name + ' · ' + student.status + '. Confira a sincronização no topo do Gestor.');
+    } else message('Nenhuma alteração.');
+    return true;
   }
 
   function localTopic(question) {
@@ -5346,6 +4994,7 @@ function setTodayAppointmentStatus(
     const question = input.value.trim();
     const send = form.querySelector('button');
     if (!question || send.disabled) return;
+    if (changeStatus(question.replace(/^chat,\s*/i,""))) { form.reset(); return; }
     const turn = generation;
     send.disabled = true;
     message(question, 'question');
