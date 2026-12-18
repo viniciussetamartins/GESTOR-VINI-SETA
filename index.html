@@ -9,6 +9,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./gestor-icon.png">
 <meta name="apple-mobile-web-app-title" content="Gestor Vini Seta">
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap">
 <style>
 :root{
   --bg:#101010;
@@ -587,6 +590,127 @@ textarea{
   .nav button span{font-size:17px}
   .card .value{font-size:23px}
 }
+
+/* Identidade do Gestor e navegação móvel */
+:root{
+  color-scheme:dark;
+  --bg:#101012;
+  --panel:#19191e;
+  --panel2:#222228;
+  --text:#faf8f9;
+  --muted:#bab5bd;
+  --red:#bd2339;
+  --red2:#db344d;
+  --line:#36333d;
+}
+body{
+  background:radial-gradient(ellipse at 80% 0%,#291923 0%,transparent 34rem),var(--bg);
+  font-family:"DM Sans",system-ui,-apple-system,sans-serif;
+}
+.app{
+  max-width:1050px;
+  padding-top:calc(16px + env(safe-area-inset-top));
+  padding-bottom:calc(100px + env(safe-area-inset-bottom));
+}
+.top{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.brand h1{font-weight:850;letter-spacing:.045em}
+.brand .logo{box-shadow:0 0 0 1px #ffffff20}
+.headerActions{justify-content:flex-end}
+.nav{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  background:#19191ff5;
+  box-shadow:0 -8px 32px #0005;
+}
+.nav button{
+  min-height:50px;
+  min-width:0;
+  font-weight:700;
+  font-size:clamp(9px,2.55vw,12px);
+}
+.nav button span{line-height:1.15;font-size:20px}
+.nav button.active{background:#46212c;color:#ffe8ee}
+.nav button.active span{color:#ff8296}
+.btn{min-height:44px;border-radius:12px}
+.btn.small{min-height:40px;padding-inline:11px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid #ff839a;
+  outline-offset:3px;
+}
+input,select,textarea{background:#141418;border-color:var(--line);font-size:16px}
+.section-head h2{font-size:clamp(23px,4.6vw,32px);line-height:1.06;letter-spacing:-.035em}
+.card,.box,.modalbox,.authcard{border-radius:20px}
+.modalbox{background:var(--panel);padding-bottom:calc(17px + env(safe-area-inset-bottom))}
+.item{border:1px solid var(--line);border-radius:15px}
+.item > div{min-width:0;overflow-wrap:anywhere}
+.today-overview{
+  padding:clamp(15px,4vw,28px);
+  border-radius:24px;
+  border:1px solid #ff80974a;
+  background:
+    repeating-linear-gradient(125deg,transparent 0 30px,#ffb0c00e 31px 32px),
+    radial-gradient(ellipse at 95% 0%,#bb2441,transparent 76%),
+    linear-gradient(140deg,#631732,#331723 92%);
+  box-shadow:0 18px 42px #08040766;
+}
+.today-overview .section-head{margin:0 0 18px}
+.today-overview .section-head h2{font-size:clamp(31px,8vw,52px)}
+.today-overview #todayLabel{color:#f5cfdb;text-transform:capitalize}
+.today-overview .btn{background:#fff2f5;color:#601329;white-space:nowrap}
+.today-overview .btn:hover{background:white}
+.today-cards .card{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:clamp(11px,3vw,20px);
+  background:#200e1a9c;
+  border-color:#ffb6ca45;
+  min-width:0;
+}
+.today-cards .card .value{
+  color:#fff5f8;
+  font-size:clamp(42px,11vw,72px);
+  font-weight:850;
+  line-height:.95;
+  margin:0;
+  letter-spacing:-.07em;
+  font-variant-numeric:tabular-nums;
+}
+.today-cards .card .label{color:#f8e0e8;font-weight:700;font-size:clamp(11px,3.2vw,15px)}
+.today-cards .card:last-child .value{color:#ffadbe}
+.today-box{margin-top:16px}
+.today-box .section-head h2{font-size:19px}
+.today-box .section-head .btn{white-space:nowrap}
+.agenda-day-nav{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:16px;
+  padding:5px;
+}
+.appointment-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start}
+.appointment-time{
+  background:#39212c;
+  color:#ffc3d1;
+  padding:8px;
+  min-width:52px;
+  border-radius:10px;
+  text-align:center;
+  font-size:13px;
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+}
+#todayList .appointment-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+@media(max-width:600px){
+  .appointment-row{grid-template-columns:auto minmax(0,1fr);gap:9px}
+  .appointment-row > :nth-child(3){grid-column:1/-1}
+  #todayList .appointment-actions{justify-content:flex-start;border-top:1px solid var(--line);padding-top:8px}
+  #todayList .appointment-actions .btn{min-height:44px}
+}
+@media(min-width:700px){
+  .nav{top:8px;max-width:none;padding:5px}
+  .app{padding-bottom:40px}
+}
+
 </style>
 </head>
 
@@ -639,7 +763,6 @@ textarea{
 </div>
         <div>
           <h1>GESTOR VINI SETA</h1>
-          <p>Gestor pessoal e profissional</p>
         </div>
       </div>
 
@@ -650,45 +773,42 @@ textarea{
     </header>
 
     <nav class="nav" aria-label="Navegação">
-      <button data-view="inicio" class="active"><span>⌂</span>Início</button>
-      <button data-view="agenda"><span>▦</span>Agenda</button>
-      <button data-view="alunos"><span>♙</span>Alunos</button>
-      <button data-view="profissional"><span>R$</span>Profissional</button>
-      <button data-view="pessoal"><span>▤</span>Pessoal</button>
-      <button data-view="relatorios"><span>◷</span>Resumo</button>
+      <button data-view="inicio" class="active" aria-current="page"><span aria-hidden="true">⌂</span>Início</button>
+      <button data-view="agenda"><span aria-hidden="true">▦</span>Agenda</button>
+      <button data-view="alunos"><span aria-hidden="true">♙</span>Alunos</button>
+      <button data-view="profissional"><span aria-hidden="true">R$</span>Profissional</button>
+      <button data-view="pessoal"><span aria-hidden="true">▤</span>Pessoal</button>
+      <button data-view="relatorios"><span aria-hidden="true">◷</span>Resumo</button>
     </nav>
 
     <main>
 
       <section id="view-inicio" class="view active" aria-label="Início">
 
-        <div class="section-head">
-          <p id="todayLabel"></p>
-
-          <button class="btn" onclick="openModal('appointment')">
-            ＋ Atendimento
-          </button>
-        </div>
-
-        <div class="cards today-cards">
-          <div class="card">
-            <div class="redline"></div>
-            <div class="label">Atendimentos previstos</div>
-            <div class="value" id="dashToday">0</div>
-            <div class="hint">total de hoje</div>
+        <div class="today-overview">
+          <div class="section-head">
+            <div>
+              <h2>Hoje</h2>
+              <p id="todayLabel"></p>
+            </div>
+            <button class="btn" onclick="openModal('appointment')">＋ Atendimento</button>
           </div>
 
-          <div class="card">
-            <div class="redline"></div>
-            <div class="label">Atendimentos concluídos</div>
-            <div class="value" id="dashCompleted">0</div>
-            <div class="hint">realizados hoje</div>
+          <div class="cards today-cards">
+            <div class="card">
+              <div class="value" id="dashToday">0</div>
+              <div class="label">Atendimentos previstos</div>
+            </div>
+            <div class="card">
+              <div class="value" id="dashCompleted">0</div>
+              <div class="label">Atendimentos concluídos</div>
+            </div>
           </div>
         </div>
 
         <div class="box today-box">
           <div class="section-head" style="margin-top:0">
-            <h2 style="font-size:17px">Atendimentos do dia</h2>
+            <h2>Atendimentos do dia</h2>
 
             <button class="btn secondary small" onclick="showView('agenda')">
               Ver agenda
@@ -1319,7 +1439,10 @@ function showView(name) {
   });
 
   document.querySelectorAll('.nav button').forEach(b => {
-    b.classList.toggle('active', b.dataset.view === name);
+    const isActive = b.dataset.view === name;
+    b.classList.toggle('active', isActive);
+    if (isActive) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
   });
 
   if (name === 'agenda') renderAgenda();
@@ -3053,12 +3176,10 @@ function renderAgenda() {
   document.getElementById('agendaList').innerHTML =
     appointments.length
       ? appointments.map(appointment => `
-        <div class="item">
+        <div class="item appointment-row">
+          <div class="appointment-time">${esc(appointment.time || '--:--')}</div>
           <div>
-            <strong>
-              ${esc(appointment.time || '--:--')} ·
-              ${esc(appointment.title)}
-            </strong>
+            <strong>${esc(appointment.title)}</strong>
 
             <div class="sub">
               ${esc(appointment.type)} ·
@@ -4711,12 +4832,10 @@ function renderAgenda() {
   document.getElementById('agendaList').innerHTML =
     appointments.length
       ? appointments.map(appointment => `
-        <div class="item">
+        <div class="item appointment-row">
+          <div class="appointment-time">${esc(appointment.time || '--:--')}</div>
           <div>
-            <strong>
-              ${esc(appointment.time || '--:--')} ·
-              ${esc(appointment.title)}
-            </strong>
+            <strong>${esc(appointment.title)}</strong>
 
             <div class="sub">
               ${esc(appointment.type)} ·
@@ -4942,12 +5061,10 @@ function renderDashboard() {
   document.getElementById('todayList').innerHTML =
     todayAppointments.length
       ? todayAppointments.map(appointment => `
-        <div class="item">
+        <div class="item appointment-row">
+          <div class="appointment-time">${esc(appointment.time || '--:--')}</div>
           <div>
-            <strong>
-              ${esc(appointment.time || '--:--')} ·
-              ${esc(appointment.title)}
-            </strong>
+            <strong>${esc(appointment.title)}</strong>
 
             <div class="sub">
               ${esc(appointment.type)} ·
@@ -4961,7 +5078,7 @@ function renderDashboard() {
             </div>
           </div>
 
-          <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">
+          <div class="appointment-actions">
             <button
               class="btn small"
               onclick="setTodayAppointmentStatus(
