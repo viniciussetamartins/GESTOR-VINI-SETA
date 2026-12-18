@@ -618,7 +618,7 @@ body{
 .headerActions{justify-content:flex-end}
 .nav{
   display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));
+  grid-template-columns:repeat(7,minmax(0,1fr));
   background:#19191ff5;
   box-shadow:0 -8px 32px #0005;
 }
@@ -711,6 +711,18 @@ input,select,textarea{background:#141418;border-color:var(--line);font-size:16px
   .app{padding-bottom:40px}
 }
 
+
+#chatTopics,#chatForm{display:flex;gap:8px}
+#chatTopics{flex-wrap:wrap}
+#chatTopics button{font-size:13px}
+#chatForm input{min-width:0}
+#chatLog{display:grid;gap:10px;margin:18px 0;max-height:45dvh;overflow:auto}
+#chatLog p{margin:0;padding:13px 16px;border-radius:16px;background:var(--panel2);white-space:pre-wrap;overflow-wrap:anywhere}
+#chatLog .question{justify-self:end;background:#681c31}
+@media(max-width:480px){
+  .nav{grid-template-columns:1fr 1fr 1fr 1.35fr 1fr 1fr .8fr;gap:0;padding-inline:2px}
+  .nav button{font-size:clamp(8px,2.35vw,11px);padding-inline:0}
+}
 </style>
 </head>
 
@@ -779,6 +791,7 @@ input,select,textarea{background:#141418;border-color:var(--line);font-size:16px
       <button data-view="profissional"><span aria-hidden="true">R$</span>Profissional</button>
       <button data-view="pessoal"><span aria-hidden="true">▤</span>Pessoal</button>
       <button data-view="relatorios"><span aria-hidden="true">◷</span>Resumo</button>
+      <button data-view="assistente"><span aria-hidden="true">✦</span>Chat</button>
     </nav>
 
     <main>
@@ -1097,6 +1110,25 @@ input,select,textarea{background:#141418;border-color:var(--line);font-size:16px
             Apagar todos os dados
           </button>
         </div>
+      </section>
+
+      <section id="view-assistente" class="view" aria-label="Assistente">
+        <div class="section-head">
+          <h2>Assistente</h2>
+          <button class="btn secondary small" id="clearChat">Limpar</button>
+        </div>
+        <div id="chatTopics">
+          <button class="btn secondary" data-topic="hoje">Agenda de hoje</button>
+          <button class="btn secondary" data-topic="semana">Concluídos na semana</button>
+          <button class="btn secondary" data-topic="pendentes">Quem falta pagar?</button>
+          <button class="btn secondary" data-topic="receitas">Receitas do mês</button>
+        </div>
+        <div id="chatLog" role="log" aria-label="Conversa"></div>
+        <form id="chatForm">
+          <input aria-label="Pergunta" placeholder="Pergunta sobre o Gestor" required maxlength="500" autocomplete="off">
+          <button class="btn" type="submit">Enviar</button>
+        </form>
+        <p class="sub">Consultas de leitura. Com a IA ativa, perguntas livres são enviadas à OpenAI.</p>
       </section>
 
     </main>
@@ -5217,5 +5249,128 @@ function setTodayAppointmentStatus(
 }
 </script>
 
+<script>
+(() => {
+  const log = document.getElementById('chatLog');
+  const form = document.getElementById('chatForm');
+  const input = form.querySelector('input');
+  let generation = 0;
+
+  function clearChat() {
+    generation++;
+    log.replaceChildren();
+    form.reset();
+    form.querySelector('button').disabled = false;
+  }
+  document.getElementById('clearChat').onclick = clearChat;
+  document.querySelector('[onclick="logout()"]').addEventListener('click', clearChat);
+
+  function message(text, className = '') {
+    const row = document.createElement('p');
+    row.className = className;
+    row.textContent = text;
+    log.append(row);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function completed(date) {
+    return data.appointments.filter(a => a.date === date && a.status === 'Concluído').length +
+      ensureRoutineExceptions().filter(e => e.originalDate === date && e.action === 'completed').length;
+  }
+
+  function answer(topic) {
+    const today = new Date();
+    const date = iso(today);
+    const month = monthKey(date);
+    if (topic === 'semana') {
+      const start = new Date(today);
+      start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+      let total = 0;
+      const lines = [];
+      for (const day = new Date(start); day <= today; day.setDate(day.getDate() + 1)) {
+        const count = completed(iso(day));
+        total += count;
+        lines.push(fmtDate(iso(day)) + ' · ' + count);
+      }
+      return 'Atendimentos marcados como concluídos nesta semana: ' + total + '\n\n' + lines.join('\n');
+    }
+    if (topic === 'hoje' || topic === 'amanha') {
+      if (topic === 'amanha') today.setDate(today.getDate() + 1);
+      const day = iso(today);
+      const all = appointmentsForDate(day);
+      const exceptions = ensureRoutineExceptions().filter(e => e.originalDate === day);
+      const planned = countPlannedAppointments(day, all, exceptions);
+      const remaining = all.filter(a => !['Cancelado','Concluído'].includes(a.status));
+      const lines = remaining.map(a => (a.time || 'Sem horário') + ' · ' + a.title);
+      return fmtDate(day) + ' · ' + planned + ' previstos · ' + completed(day) +
+        ' concluídos\n\n' + (lines.join('\n') || 'Nenhum atendimento restante.');
+    }
+    if (topic === 'pendentes') {
+      const dues = data.dues.filter(d => d.month === month);
+      if (!dues.length) return 'Nenhuma cobrança lançada neste mês.';
+      const open = dues.filter(d => d.status !== 'Pago').sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+      if (!open.length) return 'Todas as cobranças lançadas neste mês foram pagas.';
+      const total = open.reduce((sum,d) => sum + Number(d.amount || 0), 0);
+      return 'A receber neste mês: ' + money(total) + '\n\n' +
+        open.map(d => studentName(d.studentId) + ' · ' + money(d.amount) + ' · ' + fmtDate(d.dueDate)).join('\n');
+    }
+    if (topic === 'receitas') {
+      const total = transactionsForMonth('profissional', month)
+        .filter(t => t.kind === 'Entrada' && t.status === 'Pago')
+        .reduce((sum,t) => sum + Number(t.amount || 0), 0);
+      return 'Receitas profissionais recebidas neste mês: ' + money(total);
+    }
+    return 'Posso consultar a agenda de hoje e amanhã, os concluídos desta semana e as cobranças ou receitas deste mês.';
+  }
+
+  function localTopic(question) {
+    const text = question.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (/passad|ontem|proxim[ao] mes|outra semana/.test(text)) return 'outro';
+    if (/semana/.test(text) && /fiz|conclu|realiz|atendi|dei/.test(text)) return 'semana';
+    if (/recebi|receitas|entrou/.test(text) && !/falta|penden/.test(text)) return 'receitas';
+    if (/pagar|penden|a receber|deve|pagou|pagaram/.test(text)) return 'pendentes';
+    if (/amanha/.test(text)) return 'amanha';
+    if (/hoje|agenda|atendimentos|horarios/.test(text)) return 'hoje';
+    return 'outro';
+  }
+
+  document.getElementById('chatTopics').onclick = event => {
+    const topic = event.target.dataset.topic;
+    if (!topic) return;
+    message(event.target.textContent, 'question');
+    message(answer(topic));
+  };
+
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const question = input.value.trim();
+    const send = form.querySelector('button');
+    if (!question || send.disabled) return;
+    const turn = generation;
+    send.disabled = true;
+    message(question, 'question');
+    form.reset();
+    let topic = localTopic(question);
+    try {
+      const { data: sessionData } = await sb.auth.getSession();
+      if (!sessionData.session || turn !== generation) return;
+      const response = await fetch('/api/assistente', {
+        method:'POST',
+        headers:{'Content-Type':'application/json', Authorization:'Bearer ' + sessionData.session.access_token},
+        body:JSON.stringify({ question }),
+        signal:AbortSignal.timeout(15000)
+      });
+      if (response.ok) topic = (await response.json()).topic;
+    } catch {
+      // A consulta local também funciona sem conexão.
+    } finally {
+      if (turn === generation) {
+        message(answer(topic));
+        send.disabled = false;
+      }
+    }
+  };
+})();
+</script>
 </body>
 </html>
